@@ -162,13 +162,36 @@ function startAim() {
   $("aimPlace").textContent = game.place[0];
   $("aimType").textContent = game.place[3];
   $("aimWarn").classList.add("hidden");
+  setArrow(0);
   drawDial("aimDial", Compass.state().heading, []);
   show("aim");
 }
 
+// Den stora pilen: dra med fingret var som helst i cirkeln.
+game.arrow = 0;
+function setArrow(a) {
+  game.arrow = Geo.norm(a);
+  $("arrow").style.transform = `rotate(${game.arrow}deg)`;
+}
+(() => {
+  const dial = $("aimDial");
+  let dragging = false;
+  const angleFrom = e => {
+    const r = dial.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    return Math.atan2(dx, -dy) * 180 / Math.PI;    // 0 = upp, medurs
+  };
+  dial.addEventListener("pointerdown", e => { dragging = true; dial.setPointerCapture(e.pointerId); setArrow(angleFrom(e)); });
+  dial.addEventListener("pointermove", e => { if (dragging) setArrow(angleFrom(e)); });
+  const stop = () => { dragging = false; };
+  dial.addEventListener("pointerup", stop);
+  dial.addEventListener("pointercancel", stop);
+})();
+
 $("lock").onclick = () => {
   if (!Compass.hasData()) return;
-  game.guesses[game.turn] = Compass.lockedHeading();
+  // Gissningen = mobilens riktning + pilens vinkel på skärmen.
+  game.guesses[game.turn] = Geo.norm(Compass.lockedHeading() + game.arrow);
   navigator.vibrate?.(40);
   nextTurn();
 };

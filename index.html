@@ -12,7 +12,7 @@
 <!-- 1. Välj spelare -->
 <section id="setup" class="screen">
   <h1>Kompasspel</h1>
-  <p>Ni får en känd plats. Lägg mobilen platt och peka toppen mot platsen. Alla börjar med 360 poäng och tappar en poäng per grad fel. Den som har poäng kvar sist vinner.</p>
+  <p>Ni får en känd plats. Lägg mobilen platt på bordet och dra pilen mot platsen. Alla börjar med 360 poäng och tappar en poäng per grad fel. Den som har poäng kvar sist vinner.</p>
   <ol id="playerList" class="players"></ol>
   <button id="addPlayer" class="secondary">+ Lägg till spelare</button>
   <label class="check"><input type="checkbox" id="showNorth" checked> Visa norr på kompassen</label>
@@ -35,17 +35,24 @@
   <p class="small" id="handRound"></p>
   <h2 id="handName"></h2>
   <p id="handPoints"></p>
-  <p>Ge mobilen till <strong id="handName2"></strong>. Ingen annan ska titta på skärmen.</p>
+  <p>Nu är det <strong id="handName2"></strong>s tur. Mobilen kan ligga kvar på bordet, men ingen annan ska titta på skärmen.</p>
   <button id="ready">Jag är redo</button>
 </section>
 
 <!-- 4. Sikta -->
 <section id="aim" class="screen hidden">
   <p class="small" id="aimWho"></p>
-  <p>Peka toppen av mobilen mot</p>
+  <p>Dra pilen mot</p>
   <h2 id="aimPlace" class="place"></h2>
   <p class="small" id="aimType"></p>
-  <div class="dial" id="aimDial"><div class="rose"><div class="n">N</div></div><div class="phone"></div></div>
+  <div class="dial big" id="aimDial">
+    <div class="rose"><div class="n">N</div></div>
+    <svg class="arrow" id="arrow" viewBox="0 0 100 100" aria-hidden="true">
+      <polygon points="50,4 70,30 57,30 57,62 43,62 43,30 30,30" />
+      <circle cx="50" cy="50" r="5" />
+    </svg>
+  </div>
+  <p class="small">Lägg mobilen stilla på bordet och dra pilen med fingret.</p>
   <p class="warn hidden" id="aimWarn"></p>
   <button id="lock">Lås min gissning</button>
 </section>

@@ -67,6 +67,10 @@ button.icon { width: auto; padding: 10px 14px; background: transparent; color: v
   position: absolute; left: 50%; top: 5%; margin-left: -13px; width: 0; height: 0;
   border-left: 13px solid transparent; border-right: 13px solid transparent; border-bottom: 24px solid var(--text);
 }
+.dial.big { width: min(86vw, 340px); touch-action: none; cursor: grab; }
+.dial .arrow { position: absolute; inset: 6%; width: 88%; height: 88%; pointer-events: none; }
+.dial .arrow polygon { fill: var(--accent); }
+.dial .arrow circle { fill: var(--text); }
 .status { min-height: 1.5em; }
 .status.ok { color: var(--good); }
 .warn { color: var(--bg); background: var(--accent); padding: 8px 12px; border-radius: 10px; font-weight: 600; }

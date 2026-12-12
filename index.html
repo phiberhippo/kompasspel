@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kompasspel – kompasstest</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; font-family: system-ui, -apple-system, sans-serif;
+    background: #10161c; color: #eef2f5; display: flex; flex-direction: column;
+    align-items: center; padding: 20px 16px 32px; gap: 16px; text-align: center;
+  }
+  h1 { font-size: 1.3rem; margin: 0; }
+  p { margin: 0; color: #a9b6c1; line-height: 1.4; }
+  button, select {
+    font: inherit; font-size: 1.05rem; padding: 12px 18px; border-radius: 10px;
+    border: 0; background: #e8b73c; color: #10161c; font-weight: 600;
+  }
+  select { background: #1f2a33; color: #eef2f5; width: 100%; max-width: 340px; }
+  .dial {
+    position: relative; width: min(78vw, 320px); aspect-ratio: 1; border-radius: 50%;
+    border: 3px solid #2c3a45; background: #16202a;
+  }
+  .dial .rose { position: absolute; inset: 0; transition: transform 80ms linear; }
+  .dial .n { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); color: #e45c4c; font-weight: 700; }
+  .dial .target {
+    position: absolute; left: 50%; top: 50%; width: 4px; height: 46%; margin-left: -2px;
+    background: #4cc38a; transform-origin: 50% 0; border-radius: 2px;
+  }
+  .dial .phone {
+    position: absolute; left: 50%; top: 4%; width: 0; height: 0; margin-left: -12px;
+    border-left: 12px solid transparent; border-right: 12px solid transparent;
+    border-bottom: 22px solid #eef2f5;
+  }
+  .big { font-size: 2.4rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; width: 100%; max-width: 340px; text-align: left; }
+  .grid div:nth-child(odd) { color: #a9b6c1; }
+  .grid div:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .result { font-size: 1.2rem; min-height: 1.5em; }
+  .hidden { display: none !important; }
+  .err { color: #ff8a7a; }
+</style>
+</head>
+<body>
+  <h1>Kompasspel: kompasstest</h1>
+
+  <section id="start" style="display:flex;flex-direction:column;gap:14px;align-items:center">
+    <p>Lägg mobilen platt på bordet. Sidan behöver tillgång till kompassen och din position för att räkna ut riktningar.</p>
+    <button id="startBtn">Starta kompassen</button>
+    <p id="startErr" class="err"></p>
+  </section>
+
+  <section id="main" class="hidden" style="display:flex;flex-direction:column;gap:16px;align-items:center;width:100%">
+    <select id="place"></select>
+
+    <div class="dial">
+      <div class="rose" id="rose">
+        <div class="n">N</div>
+        <div class="target" id="targetLine"></div>
+      </div>
+      <div class="phone" title="Mobilens topp"></div>
+    </div>
+
+    <div class="big" id="heading">–</div>
+    <p>Vrid mobilen tills den vita pilen pekar längs den gröna linjen.</p>
+
+    <button id="guessBtn">Lås min gissning</button>
+    <div class="result" id="result"></div>
+
+    <div class="grid">
+      <div>Mobilens riktning</div><div id="vHeading">–</div>
+      <div>Rätt riktning</div><div id="vBearing">–</div>
+      <div>Avstånd</div><div id="vDist">–</div>
+      <div>Kompasskälla</div><div id="vSource">–</div>
+      <div>Kompassens noggrannhet</div><div id="vAcc">–</div>
+      <div>Din position</div><div id="vPos">–</div>
+      <div>Lutning (fram/sida)</div><div id="vTilt">–</div>
+    </div>
+    <p style="font-size:.85rem">Om siffrorna hoppar: gör en åtta i luften med mobilen för att kalibrera kompassen. Håll den borta från metall och magneter.</p>
+  </section>
+
+<script>
+// Ett litet urval kända platser för att testa riktningarna.
+const PLACES = [
+  ["Stockholm", 59.3293, 18.0686],
+  ["Göteborg", 57.7089, 11.9746],
+  ["Kiruna", 67.8558, 20.2253],
+  ["Oslo", 59.9139, 10.7522],
+  ["London", 51.5074, -0.1278],
+  ["Paris (Eiffeltornet)", 48.8584, 2.2945],
+  ["Rom (Colosseum)", 41.8902, 12.4922],
+  ["New York", 40.7128, -74.0060],
+  ["Tokyo", 35.6762, 139.6503],
+  ["Sydney (operahuset)", -33.8568, 151.2153],
+  ["Mount Everest", 27.9881, 86.9250],
+  ["Kilimanjaro", -3.0674, 37.3556],
+  ["Rio de Janeiro", -22.9068, -43.1729],
+  ["Kairo (pyramiderna i Giza)", 29.9792, 31.1342],
+  ["Nordpolen", 90, 0],
+];
+
+const $ = id => document.getElementById(id);
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const norm = d => ((d % 360) + 360) % 360;
+
+// Startbäring längs storcirkeln (som ett flyg skulle börja flyga).
+function bearing(lat1, lon1, lat2, lon2) {
+  const φ1 = rad(lat1), φ2 = rad(lat2), Δλ = rad(lon2 - lon1);
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  return norm(deg(Math.atan2(y, x)));
+}
+function distanceKm(lat1, lon1, lat2, lon2) {
+  const φ1 = rad(lat1), φ2 = rad(lat2), dφ = φ2 - φ1, dλ = rad(lon2 - lon1);
+  const a = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+// Minsta vinkelskillnad, 0–180 grader.
+const angleDiff = (a, b) => { const d = Math.abs(norm(a) - norm(b)); return d > 180 ? 360 - d : d; };
+
+let heading = null, pos = null, source = "–";
+
+PLACES.forEach((p, i) => $("place").add(new Option(p[0], i)));
+$("place").onchange = () => { $("result").textContent = ""; render(); };
+
+function onOrientation(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === "number") {        // iPhone
+    h = e.webkitCompassHeading; source = "iOS (magnetisk nord)";
+    $("vAcc").textContent = e.webkitCompassAccuracy >= 0 ? "±" + Math.round(e.webkitCompassAccuracy) + "°" : "okänd";
+  } else if (e.absolute && typeof e.alpha === "number") {  // Android
+    h = norm(360 - e.alpha); source = "Android (absolut)";
+    $("vAcc").textContent = "visas ej på Android";
+  }
+  if (typeof e.beta === "number") $("vTilt").textContent = Math.round(e.beta) + "° / " + Math.round(e.gamma) + "°";
+  if (h !== null) { heading = h; render(); }
+}
+
+function render() {
+  if (heading !== null) {
+    $("heading").textContent = Math.round(heading) + "°";
+    $("vHeading").textContent = Math.round(heading) + "°";
+    $("rose").style.transform = `rotate(${-heading}deg)`;
+  }
+  $("vSource").textContent = source;
+  if (pos) {
+    const p = PLACES[$("place").value];
+    const b = bearing(pos.lat, pos.lon, p[1], p[2]);
+    $("vBearing").textContent = Math.round(b) + "°";
+    $("vDist").textContent = Math.round(distanceKm(pos.lat, pos.lon, p[1], p[2])).toLocaleString("sv-SE") + " km";
+    $("targetLine").style.transform = `rotate(${b + 180}deg)`;
+  }
+}
+
+$("guessBtn").onclick = () => {
+  if (heading === null || !pos) { $("result").textContent = "Väntar på kompass och position…"; return; }
+  const p = PLACES[$("place").value];
+  const off = Math.round(angleDiff(heading, bearing(pos.lat, pos.lon, p[1], p[2])));
+  $("result").textContent = `${off}° fel → ${Math.max(0, 360 - off)} av 360 poäng kvar`;
+  if (navigator.vibrate) navigator.vibrate(60);
+};
+
+$("startBtn").onclick = async () => {
+  $("startErr").textContent = "";
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      const res = await DeviceOrientationEvent.requestPermission();
+      if (res !== "granted") throw new Error("Du behöver tillåta rörelse och orientering för att kompassen ska fungera.");
+    }
+    if ("ondeviceorientationabsolute" in window) window.addEventListener("deviceorientationabsolute", onOrientation);
+    else window.addEventListener("deviceorientation", onOrientation);
+  } catch (err) { $("startErr").textContent = err.message; return; }
+
+  navigator.geolocation.watchPosition(
+    g => { pos = { lat: g.coords.latitude, lon: g.coords.longitude };
+           $("vPos").textContent = pos.lat.toFixed(3) + ", " + pos.lon.toFixed(3); render(); },
+    () => { pos = { lat: 59.3293, lon: 18.0686 }; $("vPos").textContent = "nekad, använder Stockholm"; render(); },
+    { enableHighAccuracy: false, maximumAge: 600000, timeout: 15000 }
+  );
+
+  $("start").classList.add("hidden");
+  $("main").classList.remove("hidden");
+  setTimeout(() => { if (heading === null) $("result").innerHTML = '<span class="err">Ingen kompassdata ännu. Den här mobilen eller webbläsaren kanske saknar kompass.</span>'; }, 3000);
+};
+</script>
+</body>
+</html>

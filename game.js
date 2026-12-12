@@ -1,0 +1,252 @@
+// Spelflödet: välj spelare → kalibrera → varje runda siktar alla i tur och ordning → resultat.
+const COLORS = ["#e8b73c", "#5aa9ff", "#ff7aa8", "#b48cff", "#4fd1c5", "#ff9a4c", "#c7e35c", "#ffffff"];
+const FALLBACK_POS = { lat: 59.3293, lon: 18.0686, label: "Stockholm" };
+const STORE_KEY = "kompasspel.names";
+
+const $ = id => document.getElementById(id);
+const game = {
+  names: [], showNorth: true, players: [], round: 0,
+  place: null, turn: 0, guesses: [], pos: null, nextPlace: null,
+};
+
+// ---------- Skärmar ----------
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("hidden", s.id !== id));
+  window.scrollTo(0, 0);
+}
+
+// ---------- Kompassritning ----------
+function drawDial(dialId, heading, rays = []) {
+  const dial = $(dialId), rose = dial.querySelector(".rose");
+  dial.classList.toggle("no-north", !game.showNorth && dialId === "aimDial");
+  if (heading !== null) rose.style.transform = `rotate(${-heading}deg)`;
+  if (rays) {
+    rose.querySelectorAll(".ray").forEach(r => r.remove());
+    for (const r of rays) {
+      const el = document.createElement("div");
+      el.className = "ray" + (r.target ? " target" : "");
+      el.style.transform = `rotate(${r.angle + 180}deg)`;
+      if (r.color) el.style.background = r.color;
+      if (r.label) {
+        const s = document.createElement("span");
+        s.textContent = r.label; s.style.color = r.color;
+        s.style.setProperty("--unrot", `${-(r.angle + 180)}deg`);
+        el.appendChild(s);
+      }
+      rose.appendChild(el);
+    }
+  }
+}
+
+// Uppdatera den kompass som syns just nu varje gång sensorn ger nytt värde.
+Compass.onChange(st => {
+  const visible = document.querySelector(".screen:not(.hidden)")?.id;
+  if (visible === "calibrate") {
+    drawDial("calDial", st.heading, null);
+    const el = $("calStatus");
+    if (st.accuracy !== null) {
+      const ok = st.accuracy <= 15;
+      el.textContent = `Noggrannhet: ±${Math.round(st.accuracy)}° ${ok ? "– bra!" : "– fortsätt rita åttor"}`;
+      el.classList.toggle("ok", ok);
+    } else {
+      el.textContent = "Kompassen är igång.";
+      el.classList.add("ok");
+    }
+  } else if (visible === "aim") {
+    drawDial("aimDial", st.heading, null);
+    const warn = $("aimWarn");
+    if (st.poor) { warn.textContent = "Kompassen är osäker. Rita en åtta i luften och lägg ner mobilen igen."; warn.classList.remove("hidden"); }
+    else if (st.shaky) { warn.textContent = "Håll mobilen stilla en stund innan du låser."; warn.classList.remove("hidden"); }
+    else warn.classList.add("hidden");
+  } else if (visible === "reveal") {
+    drawDial("revDial", st.heading, null);
+  }
+});
+
+// ---------- 1. Spelare ----------
+function renderPlayerInputs() {
+  const list = $("playerList");
+  list.innerHTML = "";
+  game.names.forEach((name, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="dot" style="background:${COLORS[i % COLORS.length]}"></span>`;
+    const input = document.createElement("input");
+    input.value = name; input.placeholder = `Spelare ${i + 1}`; input.maxLength = 16;
+    input.oninput = () => { game.names[i] = input.value; };
+    li.appendChild(input);
+    if (game.names.length > 1) {
+      const rm = document.createElement("button");
+      rm.className = "icon"; rm.textContent = "✕"; rm.setAttribute("aria-label", "Ta bort");
+      rm.onclick = () => { game.names.splice(i, 1); renderPlayerInputs(); };
+      li.appendChild(rm);
+    }
+    list.appendChild(li);
+  });
+  $("addPlayer").classList.toggle("hidden", game.names.length >= COLORS.length);
+}
+
+$("addPlayer").onclick = () => { game.names.push(""); renderPlayerInputs(); };
+
+$("startGame").onclick = async () => {
+  $("setupErr").textContent = "";
+  game.names = game.names.map((n, i) => n.trim() || `Spelare ${i + 1}`);
+  localStorage.setItem(STORE_KEY, JSON.stringify(game.names));
+  game.showNorth = $("showNorth").checked;
+  try {
+    await Compass.start();
+  } catch (e) { $("setupErr").textContent = e.message; return; }
+  getPosition();
+  keepAwake();
+  show("calibrate");
+  setTimeout(() => {
+    if (!Compass.hasData()) $("calStatus").textContent = "Ingen kompassdata. Mobilen eller webbläsaren kanske saknar kompass.";
+  }, 3000);
+};
+
+function getPosition() {
+  if (game.pos) return;
+  game.pos = { ...FALLBACK_POS, fallback: true };
+  navigator.geolocation?.getCurrentPosition(
+    g => { game.pos = { lat: g.coords.latitude, lon: g.coords.longitude }; },
+    () => {},
+    { enableHighAccuracy: false, maximumAge: 600000, timeout: 15000 }
+  );
+}
+
+let wakeLock = null;
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && wakeLock?.released) keepAwake();
+});
+
+// ---------- 2. Kalibrering ----------
+$("calDone").onclick = () => newGame();
+
+function newGame() {
+  game.players = Rules.newPlayers(game.names);
+  game.players.forEach((p, i) => { p.color = COLORS[i % COLORS.length]; });
+  game.round = 0;
+  game.nextPlace = game.nextPlace || Rules.makeDeck(PLACES.length);
+  startRound();
+}
+
+function startRound() {
+  game.round++;
+  game.place = PLACES[game.nextPlace()];
+  game.guesses = game.players.map(() => null);
+  game.turn = -1;
+  nextTurn();
+}
+
+function nextTurn() {
+  do { game.turn++; } while (game.turn < game.players.length && game.players[game.turn].out);
+  if (game.turn >= game.players.length) return reveal();
+  const p = game.players[game.turn];
+  if (game.players.length === 1) return startAim();   // ensam: ingen överlämning behövs
+  $("handRound").textContent = `Runda ${game.round}`;
+  $("handName").textContent = p.name;
+  $("handName").style.color = p.color;
+  $("handName2").textContent = p.name;
+  $("handPoints").textContent = `${p.points} poäng kvar`;
+  show("handoff");
+}
+
+// ---------- 3–4. Sikta ----------
+$("ready").onclick = () => startAim();
+
+function startAim() {
+  const p = game.players[game.turn];
+  $("aimWho").textContent = game.players.length > 1 ? `${p.name} · Runda ${game.round}` : `Runda ${game.round} · ${p.points} poäng`;
+  $("aimPlace").textContent = game.place[0];
+  $("aimType").textContent = game.place[3];
+  $("aimWarn").classList.add("hidden");
+  drawDial("aimDial", Compass.state().heading, []);
+  show("aim");
+}
+
+$("lock").onclick = () => {
+  if (!Compass.hasData()) return;
+  game.guesses[game.turn] = Compass.lockedHeading();
+  navigator.vibrate?.(40);
+  nextTurn();
+};
+
+// ---------- 5. Resultat ----------
+function reveal() {
+  const [name, lat, lon] = game.place;
+  const target = Geo.bearing(game.pos.lat, game.pos.lon, lat, lon);
+  const km = Geo.distanceKm(game.pos.lat, game.pos.lon, lat, lon);
+  const before = game.players.map(p => p.points);
+  const errors = game.guesses.map(g => g === null ? null : Geo.angleDiff(g, target));
+  const result = Rules.applyRound(game.players, errors);
+
+  $("revRound").textContent = `Runda ${game.round}`;
+  $("revPlace").textContent = name;
+  $("revDist").textContent = `${Math.round(km).toLocaleString("sv-SE")} km bort, rätt riktning ${Math.round(target)}°`
+    + (game.pos.fallback ? ` (räknat från ${FALLBACK_POS.label}, positionen var avstängd)` : "");
+
+  const rays = [{ angle: target, target: true }];
+  game.guesses.forEach((g, i) => {
+    if (g !== null) rays.push({ angle: g, color: game.players[i].color, label: game.players.length > 1 ? game.players[i].name.slice(0, 2) : "" });
+  });
+  drawDial("revDial", Compass.state().heading, rays);
+
+  const list = $("revList");
+  list.innerHTML = "";
+  game.players.forEach((p, i) => {
+    if (errors[i] === null) return;
+    const err = Math.round(errors[i]);
+    const li = document.createElement("li");
+    if (p.out) li.className = "out";
+    li.innerHTML = `<span class="dot" style="background:${p.color}"></span><span></span><span class="pts">${p.points}</span><span class="sub"></span>`;
+    li.children[1].textContent = p.name;
+    li.children[3].textContent = err === 0
+      ? "Pricken! Behåller alla poäng."
+      : `${err}° fel, −${Math.min(err, before[i])} poäng` + (p.out ? " · utslagen" : "");
+    list.appendChild(li);
+  });
+
+  game.lastResult = result;
+  $("next").textContent = result.gameOver ? "Se resultatet" : "Nästa runda";
+  show("reveal");
+}
+
+$("next").onclick = () => game.lastResult.gameOver ? gameOver(game.lastResult) : startRound();
+
+// ---------- 6. Slut ----------
+function gameOver(result) {
+  if (game.players.length === 1) {
+    const survived = game.round - 1;
+    $("overTitle").textContent = "Slut på poäng!";
+    $("overText").textContent = `Du klarade ${survived} ${survived === 1 ? "runda" : "rundor"} innan poängen tog slut.`;
+  } else if (result.winners.length === 1) {
+    $("overTitle").textContent = `${result.winners[0].name} vinner!`;
+    $("overText").textContent = result.winners[0].points > 0
+      ? `Efter ${game.round} rundor.`
+      : `Alla åkte ut i runda ${game.round}, men ${result.winners[0].name} missade minst.`;
+  } else {
+    $("overTitle").textContent = "Delad seger!";
+    $("overText").textContent = result.winners.map(w => w.name).join(" och ") + ` delar vinsten efter ${game.round} rundor.`;
+  }
+  const list = $("overList");
+  list.innerHTML = "";
+  game.players.forEach(p => {
+    if (game.players.length === 1) return;
+    const li = document.createElement("li");
+    if (result.winners.includes(p)) li.className = "win";
+    li.innerHTML = `<span class="dot" style="background:${p.color}"></span><span></span><span class="pts">${p.points}</span>`;
+    li.children[1].textContent = p.name;
+    list.appendChild(li);
+  });
+  show("over");
+}
+
+$("again").onclick = () => newGame();
+$("newPlayers").onclick = () => { renderPlayerInputs(); show("setup"); };
+
+// ---------- Start ----------
+try { game.names = JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch {}
+if (!game.names.length) game.names = ["", ""];
+renderPlayerInputs();

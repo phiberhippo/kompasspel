@@ -28,6 +28,12 @@
       <button data-v="cities">Bara städer</button><button data-v="all">Allt (även berg m.m.)</button>
     </div>
   </div>
+  <div class="field">
+    <p class="label">Tid per gissning</p>
+    <div class="seg" id="timerSeg">
+      <button data-v="0">Ingen</button><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="30">30 s</button><button data-v="60">60 s</button>
+    </div>
+  </div>
   <label class="check"><input type="checkbox" id="showNorth" checked> Visa norr på kompassen</label>
   <button id="startGame">Starta spelet</button>
   <p id="setupStatus" class="small"></p>
@@ -41,7 +47,7 @@
   <p>Håll mobilen i handen och rita en stor åtta i luften 3 till 4 gånger. Lägg den sedan platt på bordet, gärna en bit från metall och annan elektronik.</p>
   <div class="dial" id="calDial"><div class="rose"><div class="n">N</div></div><div class="phone"></div></div>
   <p class="status" id="calStatus">Väntar på kompassen…</p>
-  <button id="calDone">Klart</button>
+  <button id="calDone" class="bottom">Klart</button>
 </section>
 
 <!-- 4. Sikta -->
@@ -51,7 +57,8 @@
   <p>Dra pilen mot</p>
   <h2 id="aimPlace" class="place"></h2>
   <p class="small" id="aimType"></p>
-  <div class="dial big" id="aimDial">
+  <div class="timer hidden" id="aimTimer"><div class="bar"><div id="aimBar"></div></div><span id="aimSecs"></span></div>
+  <div class="dial big bare" id="aimDial">
     <div class="rose"><div class="n">N</div></div>
     <svg class="arrow" id="arrow" viewBox="0 0 100 100" aria-hidden="true">
       <polygon points="50,4 70,30 57,30 57,62 43,62 43,30 30,30" />
@@ -60,7 +67,7 @@
   </div>
   <p class="small">Lägg mobilen stilla på bordet och dra pilen med fingret.</p>
   <p class="warn off" id="aimWarn">&nbsp;</p>
-  <button id="lock">Lås min gissning</button>
+  <button id="lock" class="bottom">Lås min gissning</button>
 </section>
 
 <!-- 5. Resultat för rundan -->
@@ -71,7 +78,7 @@
   <div class="dial" id="revDial"><div class="rose"><div class="n">N</div></div><div class="phone"></div></div>
   <p class="small">Den gröna linjen pekar dit platsen faktiskt ligger.</p>
   <ul id="revList" class="results"></ul>
-  <button id="next">Nästa runda</button>
+  <button id="next" class="bottom">Nästa runda</button>
 </section>
 
 <!-- 6. Spelet är slut -->

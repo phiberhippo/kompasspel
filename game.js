@@ -12,7 +12,7 @@ const MIN_KM = { local: 0, sweden: 15, world: 100 };   // hoppa över platser so
 
 const $ = id => document.getElementById(id);
 const game = {
-  names: [], showNorth: true, area: "world", kind: "all", places: [], players: [], round: 0,
+  names: [], showNorth: true, area: "world", kind: "all", timer: 0, places: [], players: [], round: 0,
   place: null, turn: 0, guesses: [], pos: null, nextPlace: null,
 };
 
@@ -156,15 +156,17 @@ function getPosition(required) {
 function renderSettings() {
   document.querySelectorAll("#areaSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === game.area));
   document.querySelectorAll("#kindSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === game.kind));
+  document.querySelectorAll("#timerSeg button").forEach(b => b.classList.toggle("on", Number(b.dataset.v) === game.timer));
   $("kindField").classList.toggle("hidden", game.area !== "world");
   $("areaHint").textContent = AREA_HINTS[game.area];
   $("showNorth").checked = game.showNorth;
 }
 function saveSettings() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ area: game.area, kind: game.kind, showNorth: game.showNorth }));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ area: game.area, kind: game.kind, timer: game.timer, showNorth: game.showNorth }));
 }
 document.querySelectorAll("#areaSeg button").forEach(b => b.onclick = () => { game.area = b.dataset.v; renderSettings(); });
 document.querySelectorAll("#kindSeg button").forEach(b => b.onclick = () => { game.kind = b.dataset.v; renderSettings(); });
+document.querySelectorAll("#timerSeg button").forEach(b => b.onclick = () => { game.timer = Number(b.dataset.v); renderSettings(); });
 
 let wakeLock = null;
 async function keepAwake() {
@@ -213,6 +215,7 @@ function startAim() {
   setArrow(0);
   drawDial("aimDial", Compass.state().heading, []);
   show("aim");
+  startTimer();
 }
 
 // Den stora pilen: dra med fingret var som helst i cirkeln.
@@ -236,13 +239,39 @@ function setArrow(a) {
   dial.addEventListener("pointercancel", stop);
 })();
 
-$("lock").onclick = () => {
-  if (!Compass.hasData()) return;
+// Nedräkning: när tiden är slut låses pilen där den pekar.
+let timerId = null;
+function stopTimer() { clearInterval(timerId); timerId = null; }
+function startTimer() {
+  stopTimer();
+  const box = $("aimTimer");
+  box.classList.toggle("hidden", !game.timer);
+  if (!game.timer) return;
+  const end = performance.now() + game.timer * 1000;
+  let lastWhole = null;
+  const tick = () => {
+    const left = Math.max(0, end - performance.now()) / 1000;
+    const whole = Math.ceil(left);
+    $("aimSecs").textContent = whole + " s";
+    $("aimBar").style.width = (100 * left / game.timer) + "%";
+    box.classList.toggle("low", left <= 5);
+    if (whole !== lastWhole && whole <= 3 && whole > 0) navigator.vibrate?.(30);
+    lastWhole = whole;
+    if (left <= 0) lockGuess(true);
+  };
+  tick();
+  timerId = setInterval(tick, 100);
+}
+
+function lockGuess(timeUp = false) {
+  if (!Compass.hasData() && !timeUp) return;
+  stopTimer();
   // Gissningen = mobilens riktning + pilens vinkel på skärmen.
-  game.guesses[game.turn] = Geo.norm(Compass.lockedHeading() + game.arrow);
-  navigator.vibrate?.(40);
+  game.guesses[game.turn] = Geo.norm((Compass.lockedHeading() ?? 0) + game.arrow);
+  navigator.vibrate?.(timeUp ? [60, 60, 60] : 40);
   nextTurn();
-};
+}
+$("lock").onclick = () => lockGuess();
 
 // ---------- 5. Resultat ----------
 function reveal() {

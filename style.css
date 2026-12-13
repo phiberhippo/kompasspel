@@ -15,6 +15,7 @@ body {
   min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
   gap: 14px; padding: max(20px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom));
   text-align: center; max-width: 480px; margin: 0 auto;
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));   /* plats för knappen längst ner */
 }
 .hidden { display: none !important; }
 h1 { font-size: 1.8rem; margin: 8px 0 0; }
@@ -100,3 +101,21 @@ button.icon { width: auto; padding: 10px 14px; background: transparent; color: v
 }
 @media (orientation: landscape) and (max-height: 500px) { .rotate { display: flex; } }
 button:disabled { opacity: .6; }
+
+/* Huvudknappen ligger alltid på samma ställe längst ner */
+button.bottom {
+  position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: calc(100% - 36px); max-width: 360px; z-index: 5;
+  box-shadow: 0 -12px 24px var(--bg);
+}
+button.bottom:active { transform: translateX(-50%) scale(.98); }
+
+/* Bara pilen, ingen cirkel */
+.dial.bare { border: 0; background: transparent; }
+
+.timer { width: 100%; max-width: 360px; display: flex; align-items: center; gap: 10px; }
+.timer .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; }
+.timer .bar div { height: 100%; width: 100%; background: var(--good); border-radius: 4px; }
+.timer.low .bar div { background: var(--bad); }
+.timer span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.5em; text-align: right; }
+.timer.low span { color: var(--bad); }

@@ -11,7 +11,8 @@ Spela: https://phiberhippo.github.io/kompasspel/ · Kompasstest: `test.html`
 - `rules.js`: poäng, utslagning och vinnare
 - `geo.js`: riktning och avstånd mellan platser på jordklotet
 - `compass.js`: läser mobilens kompass, jämnar ut och låser gissningen
-- `places.js`: listan med platser
+- `places.js`: platser för Världen och Sverige
+- `local.js`: hämtar kända platser nära spelarna från Wikipedia
 
 ## Testa reglerna
     node tests/rules.test.js

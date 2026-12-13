@@ -2,10 +2,17 @@
 const COLORS = ["#e8b73c", "#5aa9ff", "#ff7aa8", "#b48cff", "#4fd1c5", "#ff9a4c", "#c7e35c", "#ffffff"];
 const FALLBACK_POS = { lat: 59.3293, lon: 18.0686, label: "Stockholm" };
 const STORE_KEY = "kompasspel.names";
+const SETTINGS_KEY = "kompasspel.settings";
+const AREA_HINTS = {
+  local: "Kända platser inom 1 mil från där ni sitter, hämtade från Wikipedia.",
+  sweden: "Städer, sevärdheter och natur i hela Sverige.",
+  world: "Kända platser över hela världen.",
+};
+const MIN_KM = { local: 0, sweden: 15, world: 100 };   // hoppa över platser som ligger för nära
 
 const $ = id => document.getElementById(id);
 const game = {
-  names: [], showNorth: true, players: [], round: 0,
+  names: [], showNorth: true, area: "world", kind: "all", places: [], players: [], round: 0,
   place: null, turn: 0, guesses: [], pos: null, nextPlace: null,
 };
 
@@ -88,30 +95,76 @@ function renderPlayerInputs() {
 $("addPlayer").onclick = () => { game.names.push(""); renderPlayerInputs(); };
 
 $("startGame").onclick = async () => {
+  const btn = $("startGame");
   $("setupErr").textContent = "";
   game.names = game.names.map((n, i) => n.trim() || `Spelare ${i + 1}`);
   localStorage.setItem(STORE_KEY, JSON.stringify(game.names));
   game.showNorth = $("showNorth").checked;
+  saveSettings();
   try {
-    await Compass.start();
+    await Compass.start();   // måste komma direkt efter knapptrycket på iPhone
   } catch (e) { $("setupErr").textContent = e.message; return; }
-  getPosition();
   keepAwake();
+
+  btn.disabled = true;
+  try {
+    $("setupStatus").textContent = "Hämtar din position…";
+    await getPosition(game.area === "local");
+    if (game.area === "local") {
+      $("setupStatus").textContent = "Letar efter kända platser nära er…";
+      game.places = await Local.find(game.pos.lat, game.pos.lon);
+      if (game.places.length < 5) throw new Error("Hittade för få kända platser i närheten. Välj Sverige eller Världen i stället.");
+    } else {
+      const list = game.area === "sweden" ? SWEDEN_PLACES : WORLD_PLACES;
+      game.places = list.filter(p =>
+        (game.area !== "world" || game.kind === "all" || p[3] === "stad") &&
+        Geo.distanceKm(game.pos.lat, game.pos.lon, p[1], p[2]) >= MIN_KM[game.area]);
+    }
+  } catch (e) {
+    $("setupErr").textContent = e.message || "Något gick fel. Försök igen.";
+    $("setupStatus").textContent = "";
+    btn.disabled = false;
+    return;
+  }
+  btn.disabled = false;
+  $("setupStatus").textContent = "";
+  game.nextPlace = Rules.makeDeck(game.places.length);
   show("calibrate");
   setTimeout(() => {
     if (!Compass.hasData()) $("calStatus").textContent = "Ingen kompassdata. Mobilen eller webbläsaren kanske saknar kompass.";
   }, 3000);
 };
 
-function getPosition() {
-  if (game.pos) return;
-  game.pos = { ...FALLBACK_POS, fallback: true };
-  navigator.geolocation?.getCurrentPosition(
-    g => { game.pos = { lat: g.coords.latitude, lon: g.coords.longitude }; },
-    () => {},
-    { enableHighAccuracy: false, maximumAge: 600000, timeout: 15000 }
-  );
+// Väntar på positionen. Om den saknas räknar vi från Stockholm, utom i "Nära oss" där den behövs.
+function getPosition(required) {
+  return new Promise((resolve, reject) => {
+    const fail = () => {
+      if (required) return reject(new Error("Nära oss behöver din position. Tillåt plats för sidan (iPhone: Inställningar → Integritet → Platstjänster → Safari-webbplatser), eller välj Sverige eller Världen."));
+      if (!game.pos) game.pos = { ...FALLBACK_POS, fallback: true };
+      resolve();
+    };
+    if (!navigator.geolocation) return fail();
+    navigator.geolocation.getCurrentPosition(
+      g => { game.pos = { lat: g.coords.latitude, lon: g.coords.longitude }; resolve(); },
+      fail,
+      { enableHighAccuracy: game.area === "local", maximumAge: 300000, timeout: 15000 }
+    );
+  });
 }
+
+// ---------- Inställningar ----------
+function renderSettings() {
+  document.querySelectorAll("#areaSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === game.area));
+  document.querySelectorAll("#kindSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === game.kind));
+  $("kindField").classList.toggle("hidden", game.area !== "world");
+  $("areaHint").textContent = AREA_HINTS[game.area];
+  $("showNorth").checked = game.showNorth;
+}
+function saveSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ area: game.area, kind: game.kind, showNorth: game.showNorth }));
+}
+document.querySelectorAll("#areaSeg button").forEach(b => b.onclick = () => { game.area = b.dataset.v; renderSettings(); });
+document.querySelectorAll("#kindSeg button").forEach(b => b.onclick = () => { game.kind = b.dataset.v; renderSettings(); });
 
 let wakeLock = null;
 async function keepAwake() {
@@ -128,13 +181,12 @@ function newGame() {
   game.players = Rules.newPlayers(game.names);
   game.players.forEach((p, i) => { p.color = COLORS[i % COLORS.length]; });
   game.round = 0;
-  game.nextPlace = game.nextPlace || Rules.makeDeck(PLACES.length);
   startRound();
 }
 
 function startRound() {
   game.round++;
-  game.place = PLACES[game.nextPlace()];
+  game.place = game.places[game.nextPlace()];
   game.guesses = game.players.map(() => null);
   game.turn = -1;
   nextTurn();
@@ -272,4 +324,6 @@ $("newPlayers").onclick = () => { renderPlayerInputs(); show("setup"); };
 // ---------- Start ----------
 try { game.names = JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch {}
 if (!game.names.length) game.names = ["", ""];
+try { Object.assign(game, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch {}
+renderSettings();
 renderPlayerInputs();

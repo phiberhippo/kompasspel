@@ -15,8 +15,22 @@
   <p>Ni får en känd plats. Lägg mobilen platt på bordet och dra pilen mot platsen. Alla börjar med 360 poäng och tappar en poäng per grad fel. Den som har poäng kvar sist vinner.</p>
   <ol id="playerList" class="players"></ol>
   <button id="addPlayer" class="secondary">+ Lägg till spelare</button>
+  <div class="field">
+    <p class="label">Spelplan</p>
+    <div class="seg" id="areaSeg">
+      <button data-v="local">Nära oss</button><button data-v="sweden">Sverige</button><button data-v="world">Världen</button>
+    </div>
+    <p class="small" id="areaHint"></p>
+  </div>
+  <div class="field" id="kindField">
+    <p class="label">Platser</p>
+    <div class="seg" id="kindSeg">
+      <button data-v="cities">Bara städer</button><button data-v="all">Allt (även berg m.m.)</button>
+    </div>
+  </div>
   <label class="check"><input type="checkbox" id="showNorth" checked> Visa norr på kompassen</label>
   <button id="startGame">Starta spelet</button>
+  <p id="setupStatus" class="small"></p>
   <p id="setupErr" class="err"></p>
   <p class="small"><a href="test.html">Kompasstest</a></p>
 </section>
@@ -82,6 +96,7 @@
 <script src="geo.js"></script>
 <script src="rules.js"></script>
 <script src="places.js"></script>
+<script src="local.js"></script>
 <script src="compass.js"></script>
 <script src="game.js"></script>
 </body>

@@ -44,18 +44,10 @@
   <button id="calDone">Klart</button>
 </section>
 
-<!-- 3. Lämna över mobilen -->
-<section id="handoff" class="screen hidden">
-  <p class="small" id="handRound"></p>
-  <h2 id="handName"></h2>
-  <p id="handPoints"></p>
-  <p>Nu är det <strong id="handName2"></strong>s tur. Mobilen kan ligga kvar på bordet, men ingen annan ska titta på skärmen.</p>
-  <button id="ready">Jag är redo</button>
-</section>
-
 <!-- 4. Sikta -->
 <section id="aim" class="screen hidden">
-  <p class="small" id="aimWho"></p>
+  <p class="who" id="aimWho"></p>
+  <p class="small" id="aimRound"></p>
   <p>Dra pilen mot</p>
   <h2 id="aimPlace" class="place"></h2>
   <p class="small" id="aimType"></p>
@@ -67,7 +59,7 @@
     </svg>
   </div>
   <p class="small">Lägg mobilen stilla på bordet och dra pilen med fingret.</p>
-  <p class="warn hidden" id="aimWarn"></p>
+  <p class="warn off" id="aimWarn">&nbsp;</p>
   <button id="lock">Lås min gissning</button>
 </section>
 

@@ -62,9 +62,9 @@ Compass.onChange(st => {
   } else if (visible === "aim") {
     drawDial("aimDial", st.heading, null);
     const warn = $("aimWarn");
-    if (st.poor) { warn.textContent = "Kompassen är osäker. Rita en åtta i luften och lägg ner mobilen igen."; warn.classList.remove("hidden"); }
-    else if (st.shaky) { warn.textContent = "Håll mobilen stilla en stund innan du låser."; warn.classList.remove("hidden"); }
-    else warn.classList.add("hidden");
+    if (st.poor) { warn.textContent = "Kompassen är osäker. Rita en åtta i luften och lägg ner mobilen igen."; warn.classList.remove("off"); }
+    else if (st.shaky) { warn.textContent = "Håll mobilen stilla en stund innan du låser."; warn.classList.remove("off"); }
+    else warn.classList.add("off");
   } else if (visible === "reveal") {
     drawDial("revDial", st.heading, null);
   }
@@ -195,25 +195,21 @@ function startRound() {
 function nextTurn() {
   do { game.turn++; } while (game.turn < game.players.length && game.players[game.turn].out);
   if (game.turn >= game.players.length) return reveal();
-  const p = game.players[game.turn];
-  if (game.players.length === 1) return startAim();   // ensam: ingen överlämning behövs
-  $("handRound").textContent = `Runda ${game.round}`;
-  $("handName").textContent = p.name;
-  $("handName").style.color = p.color;
-  $("handName2").textContent = p.name;
-  $("handPoints").textContent = `${p.points} poäng kvar`;
-  show("handoff");
+  startAim();
 }
 
-// ---------- 3–4. Sikta ----------
-$("ready").onclick = () => startAim();
+// ---------- Sikta ----------
+// "Phil" → "Phils", men "Lars" → "Lars"
+const genitive = n => /[sxz]$/i.test(n) ? n : n + "s";
 
 function startAim() {
   const p = game.players[game.turn];
-  $("aimWho").textContent = game.players.length > 1 ? `${p.name} · Runda ${game.round}` : `Runda ${game.round} · ${p.points} poäng`;
+  $("aimWho").textContent = game.players.length > 1 ? `${genitive(p.name)} tur · ${p.points} poäng` : `${p.points} poäng`;
+  $("aimWho").style.color = p.color;
+  $("aimRound").textContent = `Runda ${game.round}`;
   $("aimPlace").textContent = game.place[0];
   $("aimType").textContent = game.place[3];
-  $("aimWarn").classList.add("hidden");
+  $("aimWarn").classList.add("off");
   setArrow(0);
   drawDial("aimDial", Compass.state().heading, []);
   show("aim");

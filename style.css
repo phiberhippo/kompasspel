@@ -78,7 +78,10 @@ button.icon { width: auto; padding: 10px 14px; background: transparent; color: v
 .dial .arrow circle { fill: var(--text); }
 .status { min-height: 1.5em; }
 .status.ok { color: var(--good); }
-.warn { color: var(--bg); background: var(--accent); padding: 8px 12px; border-radius: 10px; font-weight: 600; }
+.warn { color: var(--accent); background: transparent; border: 1.5px solid var(--accent); padding: 8px 12px; border-radius: 10px; font-weight: 600;
+  height: 3.6em; line-height: 1.25; width: 100%; max-width: 360px; display: flex; align-items: center; justify-content: center; }
+.warn.off { visibility: hidden; }   /* platsen finns kvar så knappen inte flyttar sig */
+.who { font-size: 1.3rem; font-weight: 700; color: var(--text); }
 
 .results { list-style: none; padding: 0; margin: 0; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 8px; }
 .results li {
